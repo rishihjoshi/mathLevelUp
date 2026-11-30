@@ -1,6 +1,8 @@
 // Offline cache so the app runs on the tablet with no internet.
-// Bump CACHE when any shell file changes to force an update.
-const CACHE = "math-prep-v1";
+// Shell files are cache-first; questions.json is network-first so edits to the
+// question bank reach the tablet whenever it's online (no cache bump needed).
+// Bump CACHE only when a shell file (html/css/js) changes.
+const CACHE = "math-prep-v2";
 const ASSETS = [
   ".",
   "index.html",
@@ -22,7 +24,19 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
-  e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request))
-  );
+  const isData = new URL(e.request.url).pathname.endsWith("/questions.json");
+  if (isData) {
+    // Network-first: fetch fresh questions, update cache, fall back offline.
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          return res;
+        })
+        .catch(() => caches.match(e.request))
+    );
+  } else {
+    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
+  }
 });
