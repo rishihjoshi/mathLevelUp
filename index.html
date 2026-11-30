@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#4338ca" />
+  <title>Math Diagnostic Prep</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="app">
+    <!-- HOME -->
+    <section id="home" class="screen active">
+      <h1>Math Diagnostic Prep</h1>
+      <p class="sub">Practice for your math test. Pick a way to practice.</p>
+
+      <div class="card">
+        <h2>Practice Mode</h2>
+        <p>Pick a topic, take your time. You find out right away if you're right, with an explanation.</p>
+        <label for="strand">Topic</label>
+        <select id="strand"></select>
+        <button id="startDrill" class="primary">Start Practice</button>
+      </div>
+
+      <div class="card">
+        <h2>Test Mode</h2>
+        <p>Like the real test: a timer on each question, no help until the end. Then review what you missed.</p>
+        <button id="startSim" class="primary">Start Test</button>
+      </div>
+
+      <div class="card" id="weakCard" hidden>
+        <h2>Spots to practice</h2>
+        <ul id="weakList"></ul>
+      </div>
+      <p class="note">Practice questions only &mdash; not the real test questions.</p>
+    </section>
+
+    <!-- QUIZ -->
+    <section id="quiz" class="screen">
+      <div class="bar">
+        <span id="progress">1 / 10</span>
+        <span id="timer" class="timer" hidden>3:00</span>
+        <button id="quit" class="link">Quit</button>
+      </div>
+      <div class="qmeta"><span id="tag" class="tag"></span></div>
+      <h2 id="prompt" class="prompt"></h2>
+      <div id="choices" class="choices"></div>
+      <div id="entry" class="entry" hidden>
+        <input id="numInput" type="text" inputmode="decimal" autocomplete="off" placeholder="Type your answer" />
+        <button id="submitNum" class="primary">Check</button>
+      </div>
+      <div id="feedback" class="feedback" hidden>
+        <p id="verdict" class="verdict"></p>
+        <p id="explanation"></p>
+        <p id="pitfall" class="pitfall"></p>
+        <button id="next" class="primary">Next</button>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="results" class="screen">
+      <h1 id="resultTitle">Nice work!</h1>
+      <p id="scoreLine" class="score"></p>
+      <p id="estLine" class="est"></p>
+      <div id="review"></div>
+      <button id="home2" class="primary">Back to Start</button>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
