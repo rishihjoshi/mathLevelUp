@@ -3,7 +3,7 @@
 // arithmetic expression, so a typo in a numeric answer fails the build.
 import { readFileSync } from "node:fs";
 
-const STRANDS = ["oa", "fractions", "decimals", "measurement", "geometry", "ratios", "integers", "expressions"];
+const STRANDS = ["oa", "fractions", "decimals", "measurement", "geometry", "ratios", "integers", "expressions", "stats"];
 const TIERS = [4, 5, 6];
 const FORMATS = ["mc", "numeric"];
 const SAFE_EXPR = /^[0-9+\-*/(). ]+$/; // digits and arithmetic only — no identifiers

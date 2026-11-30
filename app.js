@@ -3,9 +3,9 @@
 const SIM_LEN = 22;        // questions in a test run
 const SIM_SECONDS = 180;   // 3 min per question, matches IXL benchmark cap
 const STRAND_NAMES = {
-  oa: "Order of Operations", fractions: "Fractions", decimals: "Decimals",
-  measurement: "Measurement & Volume", geometry: "Geometry", ratios: "Ratios & Percent",
-  integers: "Negative Numbers", expressions: "Expressions & Equations",
+  oa: "Operations & Number Sense", fractions: "Fractions", decimals: "Decimals",
+  measurement: "Measurement", geometry: "Geometry", ratios: "Ratios & Percent",
+  integers: "Negative Numbers", expressions: "Expressions & Equations", stats: "Data & Statistics",
 };
 
 let BANK = [];
@@ -77,6 +77,7 @@ function renderQuestion() {
   const q = state.queue[state.i];
   const total = state.mode === "sim" ? SIM_LEN : state.queue.length;
   $("progress").textContent = `${state.i + 1} / ${total}`;
+  $("progressBar").style.width = `${((state.i) / total) * 100}%`;
   $("tag").textContent = STRAND_NAMES[q.strand] || q.strand;
   $("prompt").textContent = q.prompt;
   $("feedback").hidden = true;
