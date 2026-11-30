@@ -24,6 +24,8 @@ function numOf(s) {
   const m = String(s).replace(/−/g, "-").match(/-?(?:\d+\.?\d*|\.\d+)/);
   return m ? parseFloat(m[0]) : NaN;
 }
+// Escape user-supplied text before it goes into innerHTML (the typed answer is free text).
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function isCorrect(q, given) {
   if (given == null) return false;
   if (q.format === "mc") return given === q.answer;
@@ -182,7 +184,7 @@ function finish() {
       d.className = "item";
       const gave = given == null ? "(ran out of time)" : given;
       d.innerHTML = `<p class="q">${q.prompt}</p>` +
-        `<p>You answered: ${gave}</p>` +
+        `<p>You answered: ${esc(gave)}</p>` +
         `<p class="a">Answer: ${q.answer}</p>` +
         `<p>${q.explanation}</p>`;
       review.appendChild(d);
