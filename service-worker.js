@@ -2,7 +2,7 @@
 // Shell files are cache-first; questions.json is network-first so edits to the
 // question bank reach the tablet whenever it's online (no cache bump needed).
 // Bump CACHE only when a shell file (html/css/js) changes.
-const CACHE = "math-prep-v4";
+const CACHE = "math-prep-v5";
 const ASSETS = [
   ".",
   "index.html",

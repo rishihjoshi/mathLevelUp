@@ -15,7 +15,7 @@ const seen = new Set();
 
 // Pull the first signed number out of an answer string ("$7.85" -> 7.85, "−5°" -> -5).
 function numOf(answer) {
-  const m = String(answer).replace(/−/g, "-").match(/-?\d+(?:\.\d+)?/);
+  const m = String(answer).replace(/−/g, "-").match(/-?(?:\d+\.?\d*|\.\d+)/);
   return m ? parseFloat(m[0]) : NaN;
 }
 
