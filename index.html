@@ -15,17 +15,12 @@
   <main id="app">
     <!-- HOME -->
     <section id="home" class="screen active">
-      <header class="app-head">
-        <div class="logo-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-            <path d="M5 8h5M7.5 5.5v5" /><path d="M14.5 7h4" />
-            <path d="M5.5 16.5l3 3M8.5 16.5l-3 3" /><path d="M14.5 17h4M16.5 15v4" />
-          </svg>
+      <header class="hero-head">
+        <div class="hero">
+          <img src="images/hero.webp" width="1200" height="670" alt="Math Level Up: two students climbing steps toward a star" />
         </div>
-        <div>
-          <h1>Math LevelUp</h1>
-          <p class="sub">Practice makes progress. Pick how you want to train.</p>
-        </div>
+        <h1 class="sr-only">Math Level Up</h1>
+        <p class="sub">Practice makes progress. Pick how you want to train.</p>
       </header>
 
       <section class="mode-card mode-practice clay">
@@ -48,15 +43,17 @@
         <button id="startSim" class="btn btn-accent">Start Test</button>
       </section>
 
-      <section class="mode-card mode-weak clay" id="weakCard" hidden>
+      <section class="mode-card mode-weak clay" id="progressCard">
         <div class="mode-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
         </div>
-        <h2>Spots to practice</h2>
+        <h2>My Progress</h2>
+        <p id="progressSummary"></p>
         <ul id="weakList"></ul>
+        <button id="openHistory" class="btn btn-secondary">See progress &amp; session log</button>
       </section>
 
-      <p class="note">Practice questions only &mdash; not the real test questions.</p>
+      <p class="note">Practice questions only &mdash; not the real test questions. <span id="appVersion" class="version"></span></p>
     </section>
 
     <!-- QUIZ -->
@@ -103,7 +100,26 @@
       <div id="review"></div>
       <button id="home2" class="btn btn-primary">Back to Start</button>
     </section>
+    <!-- PROGRESS / SESSION LOG -->
+    <section id="history" class="screen">
+      <div class="quiz-top">
+        <button id="histBack" class="btn-ghost" aria-label="Back to start">&larr; Back</button>
+      </div>
+      <h1>My Progress</h1>
+      <p id="histSummary" class="sub"></p>
+      <section class="mode-card clay"><h2>What to practice next</h2><p class="sub">Weakest topics first.</p><div id="histTopics"></div></section>
+      <section class="mode-card clay"><h2>By grade level</h2><div id="histTiers"></div></section>
+      <section class="mode-card clay"><h2>Recent sessions</h2><p class="sub">Tap a session to see what was missed.</p><div id="histSessions"></div></section>
+      <button id="exportCsv" class="btn btn-primary">Download session log (CSV)</button>
+      <button id="clearLog" class="btn-ghost danger">Clear history</button>
+    </section>
   </main>
+
+  <div id="updateBanner" class="update-banner" role="status" aria-live="polite" hidden>
+    <span>A new version is ready.</span>
+    <button id="updateReload" class="btn-ghost">Refresh</button>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
