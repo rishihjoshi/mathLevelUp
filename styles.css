@@ -194,6 +194,49 @@ select { padding-right: 44px; }
 #weakList { margin: 0; padding-left: 20px; }
 #weakList li { margin: 4px 0; }
 
+.version { color: var(--muted-fg); font-size: .78rem; opacity: .8; }
+
+/* ---- Hero ---- */
+.hero-head { margin-bottom: 8px; }
+.hero {
+  border-radius: var(--radius); overflow: hidden; border: 3px solid var(--border);
+  box-shadow: var(--clay); aspect-ratio: 1200 / 670; background: #2e6b80; /* placeholder tone while loading */
+}
+.hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero-head .sub { margin-top: 12px; text-align: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.btn-secondary { background: var(--secondary); color: var(--on-secondary); }
+.btn-ghost.danger { color: var(--danger); width: 100%; margin-top: 8px; justify-content: center; }
+
+/* ---- Progress screen ---- */
+.trow { padding: 12px 0; border-top: 2px solid var(--border); }
+.trow:first-of-type { border-top: none; }
+.trow-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; flex-wrap: wrap; }
+.trow-head span:last-child { color: var(--muted-fg); font-weight: 500; font-size: .92rem; }
+.meter { height: 12px; margin: 8px 0 4px; background: var(--muted); border-radius: 999px; overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 999px; }
+.meter-fill.low { background: var(--danger); }
+.meter-fill.mid { background: var(--secondary); }
+.meter-fill.high { background: var(--success); }
+.practice-btn { padding-left: 0; color: var(--primary); }
+.srow { border-top: 2px solid var(--border); padding: 10px 0; }
+.srow summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; min-height: 44px; align-items: center; }
+.srow ul { margin: 6px 0 0; padding-left: 20px; }
+.srow li { margin: 8px 0; }
+
+/* "Update available" pill — fixed, bottom-centered, clears the home indicator */
+.update-banner {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); color: var(--fg);
+  border: 3px solid var(--primary); border-radius: 999px;
+  padding: 10px 10px 10px 20px; box-shadow: var(--clay);
+  font-weight: 600; z-index: 100; max-width: calc(100% - 32px);
+}
+.update-banner .btn-ghost { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 10px 18px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, .screen.active { animation: none !important; transition: none !important; }
 }

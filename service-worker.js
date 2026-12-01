@@ -1,8 +1,10 @@
 // Offline cache so the app runs on the tablet with no internet.
 // Shell files are cache-first; questions.json is network-first so edits to the
 // question bank reach the tablet whenever it's online (no cache bump needed).
-// Bump CACHE only when a shell file (html/css/js) changes.
-const CACHE = "math-prep-v5";
+// VERSION drives the cache name AND the displayed app version — bump it (and
+// APP_VERSION in app.js) whenever a shell file (html/css/js) changes.
+const VERSION = "1.1.0";
+const CACHE = "math-prep-" + VERSION;
 const ASSETS = [
   ".",
   "index.html",
@@ -14,12 +16,18 @@ const ASSETS = [
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/icon-maskable-512.png",
+  "images/hero.webp",
   "fonts/baloo2-600.woff2",
   "fonts/baloo2-700.woff2",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // No skipWaiting() here: a new version waits so the page can offer "Refresh"
+  // instead of swapping assets mid-session. The page posts SKIP_WAITING on tap.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+});
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(

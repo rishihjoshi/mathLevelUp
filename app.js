@@ -1,5 +1,7 @@
 "use strict";
 
+const APP_VERSION = "1.1.0"; // bump together with CACHE in service-worker.js on each release
+
 const SIM_LEN = 22;        // questions in a test run
 const SIM_SECONDS = 180;   // 3 min per question, matches IXL benchmark cap
 const STRAND_NAMES = {
@@ -34,22 +36,135 @@ function isCorrect(q, given) {
   return String(given).trim().toLowerCase() === String(q.answer).trim().toLowerCase();
 }
 
-// ---- weak-spots memory ----
-function recordResult(strand, correct) {
-  const w = JSON.parse(localStorage.getItem("weakspots") || "{}");
-  w[strand] = w[strand] || { wrong: 0, total: 0 };
-  w[strand].total++; if (!correct) w[strand].wrong++;
-  localStorage.setItem("weakspots", JSON.stringify(w));
+// ---- session log: every practice/test is recorded, answer by answer ----
+const LOG_KEY = "mlu-sessions";
+const LOG_MAX = 200; // ponytail: localStorage holds ~5MB; oldest sessions drop off past this cap
+const TIER_NAMES = { 4: "Grade 4 review", 5: "Grade 5 core", 6: "Grade 6 stretch" };
+const loadLog = () => { try { return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch { return []; } };
+function saveSession(s) {
+  const all = loadLog().filter((x) => x.id !== s.id);
+  all.push(s);
+  localStorage.setItem(LOG_KEY, JSON.stringify(all.slice(-LOG_MAX)));
 }
+function beginLog(mode, topic) {
+  state.log = {
+    id: Date.now().toString(36), mode, topic, version: APP_VERSION,
+    startedAt: new Date().toISOString(), endedAt: null, completed: false,
+    score: 0, total: 0, level: null, answers: [],
+  };
+  saveSession(state.log);
+}
+function logAnswer(q, given, correct) {
+  const L = state.log; if (!L) return;
+  L.answers.push({
+    id: q.id, strand: q.strand, tier: q.tier, prompt: q.prompt,
+    given: given == null ? null : String(given), answer: q.answer, correct,
+    secs: Math.round((Date.now() - state.shownAt) / 1000),
+  });
+  L.score = state.score; L.total = L.answers.length;
+  saveSession(L); // saved per answer, so closing the app mid-test keeps what was done
+}
+function endLog(completed) {
+  const L = state && state.log; if (!L || L.endedAt) return;
+  L.endedAt = new Date().toISOString(); L.completed = completed;
+  if (state.mode === "sim" && completed) L.level = estimateLevel();
+  saveSession(L);
+}
+// Tally right/total across every logged answer, grouped by an answer field (strand or tier).
+function tally(sessions, field) {
+  const m = {};
+  sessions.forEach((s) => s.answers.forEach((a) => {
+    const k = a[field]; m[k] = m[k] || { right: 0, total: 0 };
+    m[k].total++; if (a.correct) m[k].right++;
+  }));
+  return Object.entries(m).map(([k, v]) => ({ key: k, ...v, pct: Math.round((100 * v.right) / v.total) }));
+}
+const band = (pct) => (pct < 60 ? ["low", "Needs practice"] : pct < 80 ? ["mid", "Getting there"] : ["high", "Strong"]);
+
 function renderWeak() {
-  const w = JSON.parse(localStorage.getItem("weakspots") || "{}");
-  const rows = Object.entries(w)
-    .filter(([, v]) => v.wrong > 0)
-    .sort((a, b) => b[1].wrong / b[1].total - a[1].wrong / a[1].total);
-  if (!rows.length) { $("weakCard").hidden = true; return; }
-  $("weakList").innerHTML = rows
-    .map(([s, v]) => `<li>${STRAND_NAMES[s] || s}: missed ${v.wrong} of ${v.total}</li>`).join("");
-  $("weakCard").hidden = false;
+  const sessions = loadLog();
+  const answered = sessions.reduce((n, s) => n + s.answers.length, 0);
+  if (!answered) {
+    $("progressSummary").textContent = "No sessions yet. Start a practice or test and every answer is logged here.";
+    $("weakList").innerHTML = "";
+    return;
+  }
+  const right = sessions.reduce((n, s) => n + s.answers.filter((a) => a.correct).length, 0);
+  $("progressSummary").textContent =
+    `${sessions.length} session${sessions.length === 1 ? "" : "s"} · ${answered} answers · ${Math.round((100 * right) / answered)}% correct`;
+  const weak = tally(sessions, "strand").filter((t) => t.pct < 80).sort((a, b) => a.pct - b.pct).slice(0, 3);
+  $("weakList").innerHTML = weak
+    .map((t) => `<li>${esc(STRAND_NAMES[t.key] || t.key)}: ${t.pct}% (${t.right}/${t.total})</li>`).join("");
+}
+
+// ---- progress screen ----
+function meterRow(label, t, strand) {
+  const [cls, word] = band(t.pct);
+  return `<div class="trow">
+    <div class="trow-head"><span>${esc(label)}</span><span>${t.pct}% · ${t.right}/${t.total} · ${word}</span></div>
+    <div class="meter"><div class="meter-fill ${cls}" style="width:${t.pct}%"></div></div>
+    ${strand ? `<button class="btn-ghost practice-btn" data-strand="${esc(strand)}">Practice ${esc(label)}</button>` : ""}
+  </div>`;
+}
+function renderHistory() {
+  const sessions = loadLog();
+  const answered = sessions.reduce((n, s) => n + s.answers.length, 0);
+  const empty = "<p class=\"sub\">Nothing logged yet.</p>";
+  if (!answered) {
+    $("histSummary").textContent = "No sessions yet. Every practice and test you start is recorded here.";
+    $("histTopics").innerHTML = $("histTiers").innerHTML = $("histSessions").innerHTML = empty;
+    return;
+  }
+  const right = sessions.reduce((n, s) => n + s.answers.filter((a) => a.correct).length, 0);
+  $("histSummary").textContent =
+    `${sessions.length} sessions · ${answered} answers · ${Math.round((100 * right) / answered)}% correct overall`;
+
+  $("histTopics").innerHTML = tally(sessions, "strand").sort((a, b) => a.pct - b.pct)
+    .map((t) => meterRow(STRAND_NAMES[t.key] || t.key, t, t.key)).join("");
+  $("histTiers").innerHTML = tally(sessions, "tier").sort((a, b) => a.key - b.key)
+    .map((t) => meterRow(TIER_NAMES[t.key] || "Tier " + t.key, t)).join("");
+
+  const fmt = (iso) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("histSessions").innerHTML = sessions.slice().reverse().slice(0, 20).map((s) => {
+    const missed = s.answers.filter((a) => !a.correct);
+    const mins = s.endedAt ? Math.max(1, Math.round((new Date(s.endedAt) - new Date(s.startedAt)) / 60000)) : null;
+    const topic = s.topic === "mixed" ? "Mixed" : STRAND_NAMES[s.topic] || s.topic;
+    return `<details class="srow">
+      <summary><span>${fmt(s.startedAt)} · ${s.mode === "sim" ? "Test" : "Practice"} · ${esc(topic)}${s.completed ? "" : " · <em>not finished</em>"}</span><b>${s.score}/${s.total}</b></summary>
+      <p class="sub">${s.level ? `Estimated level ≈ ${s.level} · ` : ""}${mins ? mins + " min" : "in progress / closed early"}</p>
+      ${missed.length ? `<ul>${missed.map((a) => `<li>${esc(a.prompt)}<br><span class="sub">You: ${esc(a.given == null ? "(time ran out)" : a.given)} · Answer: ${esc(a.answer)}</span></li>`).join("")}</ul>` : "<p>All correct!</p>"}
+    </details>`;
+  }).join("");
+}
+
+// ---- log export (CSV opens in Excel / Google Sheets) ----
+function csvCell(v) {
+  let s = v == null ? "" : String(v);
+  if (/^[=+@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection from typed answers
+  // Excel/Sheets turn "3/5", "1 1/2", "2:3" into dates/times; a zero-width prefix keeps them as text
+  else if (/^-?\d+(\s+\d+)?\/\d+$|^\d+:\d+$/.test(s)) s = "​" + s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+function exportCsv() {
+  const head = ["session", "started", "mode", "session_topic", "app_version", "question_id", "topic", "grade_tier",
+    "question", "her_answer", "correct_answer", "correct", "seconds", "session_score", "estimated_level"];
+  const rows = [head];
+  loadLog().forEach((s) => s.answers.forEach((a) => rows.push([
+    s.id, s.startedAt, s.mode === "sim" ? "test" : "practice", s.topic, s.version, a.id,
+    STRAND_NAMES[a.strand] || a.strand, a.tier, a.prompt, a.given, a.answer, a.correct ? "yes" : "no",
+    a.secs, `${s.score} of ${s.total}`, s.level || "",
+  ])));
+  const blob = new Blob(["﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `mathlevelup-log-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+function clearLog() {
+  if (!confirm("Delete all saved sessions and answers? This cannot be undone.")) return;
+  localStorage.removeItem(LOG_KEY);
+  renderHistory(); renderWeak();
 }
 
 // ---- start modes ----
@@ -58,10 +173,12 @@ function startDrill() {
   let pool = strand === "mixed" ? BANK.slice() : BANK.filter((q) => q.strand === strand);
   pool = shuffle(pool).slice(0, 15);
   state = { mode: "drill", queue: pool, i: 0, score: 0, wrong: [] };
+  beginLog("drill", strand);
   show("quiz"); $("timer").hidden = true; renderQuestion();
 }
 function startSim() {
   state = { mode: "sim", queue: [], i: 0, score: 0, wrong: [], tier: 5, up: 0, down: 0, used: new Set() };
+  beginLog("sim", "mixed");
   state.queue.push(pickSim(5));
   show("quiz"); $("timer").hidden = false; renderQuestion();
 }
@@ -78,6 +195,7 @@ function pickSim(tier) {
 function renderQuestion() {
   clearTimer();
   const q = state.queue[state.i];
+  state.locked = false; state.shownAt = Date.now();
   const total = state.mode === "sim" ? SIM_LEN : state.queue.length;
   $("progress").textContent = `${state.i + 1} / ${total}`;
   $("progressBar").style.width = `${((state.i) / total) * 100}%`;
@@ -106,10 +224,12 @@ function renderQuestion() {
 
 // ---- answering ----
 function answer(q, given) {
+  if (state.locked) return; // one answer per question (blocks double Enter / double tap)
+  state.locked = true;
   clearTimer();
   const correct = isCorrect(q, given);
   if (correct) state.score++; else state.wrong.push({ q, given });
-  recordResult(q.strand, correct);
+  logAnswer(q, given, correct);
 
   if (state.mode === "drill") {
     showFeedback(q, given, correct);
@@ -164,6 +284,7 @@ function clearTimer() { if (state && state.timerId) { clearInterval(state.timerI
 // ---- finish ----
 function finish() {
   clearTimer();
+  endLog(true);
   show("results");
   const total = state.mode === "sim" ? SIM_LEN : state.queue.length;
   $("resultTitle").textContent = state.score === total ? "Perfect!" : "Nice work!";
@@ -204,7 +325,8 @@ function estimateLevel() {
 }
 
 // ---- boot ----
-function quit() { clearTimer(); show("home"); renderWeak(); }
+function quit() { clearTimer(); endLog(false); show("home"); renderWeak(); }
+function openHistory() { renderHistory(); show("history"); }
 async function boot() {
   const res = await fetch("questions.json");
   BANK = (await res.json()).questions;
@@ -216,7 +338,40 @@ async function boot() {
   $("startSim").onclick = startSim;
   $("quit").onclick = quit;
   $("home2").onclick = quit;
+  $("openHistory").onclick = openHistory;
+  $("histBack").onclick = () => { show("home"); renderWeak(); };
+  $("exportCsv").onclick = exportCsv;
+  $("clearLog").onclick = clearLog;
+  $("histTopics").onclick = (e) => {
+    const b = e.target.closest("[data-strand]"); if (!b) return;
+    $("strand").value = b.dataset.strand; startDrill();
+  };
   renderWeak();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("service-worker.js").catch(() => {});
+  const vEl = $("appVersion"); if (vEl) vEl.textContent = "v" + APP_VERSION;
+  registerSW();
+}
+
+// ---- service worker: register + "update available" prompt ----
+function registerSW() {
+  if (!("serviceWorker" in navigator)) return;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloaded) return; reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register("service-worker.js").then((reg) => {
+    if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
+    reg.addEventListener("updatefound", () => {
+      const nw = reg.installing; if (!nw) return;
+      nw.addEventListener("statechange", () => {
+        // a new worker finished installing while an old one still controls the page = update
+        if (nw.state === "installed" && navigator.serviceWorker.controller) offerUpdate(nw);
+      });
+    });
+  }).catch(() => {});
+}
+function offerUpdate(worker) {
+  const b = $("updateBanner"); if (!b) return;
+  b.hidden = false;
+  $("updateReload").onclick = () => { b.hidden = true; worker.postMessage({ type: "SKIP_WAITING" }); };
 }
 boot();
