@@ -13,9 +13,10 @@ cd mathLevelUp
 python -m http.server 8099     # then open http://localhost:8099
 ```
 
-## Validate the question bank
+## Validate the question bank and run tests
 ```
 node verify.mjs                # schema check + re-computes every numeric answer
+node --test tests/app.test.mjs # unit tests: grading, escaping, CSV export, session log
 ```
 
 ## Install on a tablet
@@ -40,6 +41,7 @@ so download the CSV now and then if you want a permanent copy.
 ## Files
 - `questions.json` — the 126-item question bank (strand + tier tagged, with explanations/pitfalls)
 - `verify.mjs` — validator (run before deploy)
+- `tests/app.test.mjs` — unit tests for app.js (Node built-in runner, no dependencies)
 - `index.html` / `styles.css` / `app.js` — the app
 - `manifest.webmanifest` / `service-worker.js` / `icons/` — PWA shell (offline + installable)
 - `images/hero.webp` — home-screen hero (optimized from `images/MathLevelUP_HeroImage.jpeg`)

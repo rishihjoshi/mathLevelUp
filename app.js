@@ -132,7 +132,9 @@ function renderHistory() {
     return `<details class="srow">
       <summary><span>${fmt(s.startedAt)} · ${s.mode === "sim" ? "Test" : "Practice"} · ${esc(topic)}${s.completed ? "" : " · <em>not finished</em>"}</span><b>${s.score}/${s.total}</b></summary>
       <p class="sub">${s.level ? `Estimated level ≈ ${s.level} · ` : ""}${mins ? mins + " min" : "in progress / closed early"}</p>
-      ${missed.length ? `<ul>${missed.map((a) => `<li>${esc(a.prompt)}<br><span class="sub">You: ${esc(a.given == null ? "(time ran out)" : a.given)} · Answer: ${esc(a.answer)}</span></li>`).join("")}</ul>` : "<p>All correct!</p>"}
+      ${!s.answers.length ? "<p>No questions answered.</p>"
+        : missed.length ? `<ul>${missed.map((a) => `<li>${esc(a.prompt)}<br><span class="sub">You: ${esc(a.given == null ? "(time ran out)" : a.given)} · Answer: ${esc(a.answer)}</span></li>`).join("")}</ul>`
+        : "<p>All correct!</p>"}
     </details>`;
   }).join("");
 }
@@ -142,7 +144,7 @@ function csvCell(v) {
   let s = v == null ? "" : String(v);
   if (/^[=+@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection from typed answers
   // Excel/Sheets turn "3/5", "1 1/2", "2:3" into dates/times; a zero-width prefix keeps them as text
-  else if (/^-?\d+(\s+\d+)?\/\d+$|^\d+:\d+$/.test(s)) s = "​" + s;
+  else if (/^-?\d+(\s+\d+)?\/\d+$|^\d+:\d+$/.test(s)) s = "\u200b" + s;
   return `"${s.replace(/"/g, '""')}"`;
 }
 function exportCsv() {
@@ -154,7 +156,7 @@ function exportCsv() {
     STRAND_NAMES[a.strand] || a.strand, a.tier, a.prompt, a.given, a.answer, a.correct ? "yes" : "no",
     a.secs, `${s.score} of ${s.total}`, s.level || "",
   ])));
-  const blob = new Blob(["﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" });
+  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = `mathlevelup-log-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -304,10 +306,10 @@ function finish() {
       const d = document.createElement("div");
       d.className = "item";
       const gave = given == null ? "(ran out of time)" : given;
-      d.innerHTML = `<p class="q">${q.prompt}</p>` +
+      d.innerHTML = `<p class="q">${esc(q.prompt)}</p>` +
         `<p>You answered: ${esc(gave)}</p>` +
-        `<p class="a">Answer: ${q.answer}</p>` +
-        `<p>${q.explanation}</p>`;
+        `<p class="a">Answer: ${esc(q.answer)}</p>` +
+        `<p>${esc(q.explanation)}</p>`;
       review.appendChild(d);
     });
   }
@@ -354,9 +356,11 @@ async function boot() {
 // ---- service worker: register + "update available" prompt ----
 function registerSW() {
   if (!("serviceWorker" in navigator)) return;
-  let reloaded = false;
+  // Reload only after she taps Refresh. On first install, clients.claim() also fires
+  // controllerchange, and reloading then would wipe a quiz she had just started.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloaded) return; reloaded = true; location.reload();
+    if (!updateRequested) return;
+    updateRequested = false; location.reload();
   });
   navigator.serviceWorker.register("service-worker.js").then((reg) => {
     if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
@@ -372,6 +376,9 @@ function registerSW() {
 function offerUpdate(worker) {
   const b = $("updateBanner"); if (!b) return;
   b.hidden = false;
-  $("updateReload").onclick = () => { b.hidden = true; worker.postMessage({ type: "SKIP_WAITING" }); };
+  $("updateReload").onclick = () => {
+    b.hidden = true; updateRequested = true; worker.postMessage({ type: "SKIP_WAITING" });
+  };
 }
+let updateRequested = false;
 boot();

@@ -43,7 +43,6 @@ for (const q of items) {
     if (!SAFE_EXPR.test(q.verify)) {
       errors.push(`${where}: unsafe verify expression`);
     } else {
-      // eslint-disable-next-line no-new-func
       const computed = Function(`"use strict"; return (${q.verify.replace(/\*\*/g, "**")});`)();
       const stated = numOf(q.answer);
       if (Number.isNaN(stated) || Math.abs(computed - stated) > 1e-9) {
